@@ -19,9 +19,23 @@ export function modelable(item: Candidate): boolean {
   return !item.isSeed && item.ai?.verdict === "first" && OBJECT_CATEGORIES.has(item.category) && item.mediaKind !== "panorama" && /^data:image\//.test(item.photo);
 }
 
+/** 今天免费的建模用完、也没有买过的次数时抛这个；界面据此弹出购买 */
+export class PaymentRequiredError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PaymentRequiredError";
+  }
+}
+
+export const PAYMENT_REQUIRED_EVENT = "yujianji:model3d-payment-required";
+
 export async function requestModel(item: Candidate): Promise<Model3dRow> {
   const response = await apiFetch("/api/model3d/jobs", { image: item.photo, itemId: item.id });
-  const payload = (await response.json().catch(() => null)) as { taskId?: string; error?: string } | null;
+  const payload = (await response.json().catch(() => null)) as { taskId?: string; error?: string; code?: string } | null;
+  if (response.status === 402 || payload?.code === "PAYMENT_REQUIRED") {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(PAYMENT_REQUIRED_EVENT));
+    throw new PaymentRequiredError(payload?.error ?? "今天免费的 3D 生成用完了");
+  }
   if (!response.ok || !payload?.taskId) throw new Error(payload?.error ?? "建模服务暂时不可用");
   const now = new Date().toISOString();
   const row: Model3dRow = { itemId: item.id, taskId: payload.taskId, state: "submitted", progress: 0, createdAt: now, updatedAt: now };
@@ -67,17 +81,30 @@ export async function syncModelJobs(): Promise<number> {
 // 提交失败（没开通、额度用完、断网）后，自动提交先歇 10 分钟，别每 20 秒撞一次
 let autoPausedUntil = 0;
 
-/** 给还没模型的藏品提交建模。auto=true 只挑最近 48 小时「存进来」的；每轮最多 limit 件 */
-export async function submitMissing(options: { auto: boolean; limit: number }): Promise<number> {
-  if (LOCAL_ONLY || (options.auto && Date.now() < autoPausedUntil)) return 0;
+async function missingItems(auto: boolean) {
   // 用 createdAt（存进来的时间）而不是 date（拍摄时间）：相册里的旧照片导入后也该自动建模
   const since = Date.now() - AUTO_WINDOW_MS;
   const all = await db.items.toArray();
-  const items = options.auto
-    ? all.filter((item) => Date.parse(item.createdAt) >= since)
-    : all;
+  const items = auto ? all.filter((item) => Date.parse(item.createdAt) >= since) : all;
   const taken = new Set((await db.models3d.toCollection().primaryKeys()).map(String));
-  const candidates = items.filter((item) => modelable(item) && !taken.has(item.id)).slice(0, options.limit);
+  return items.filter((item) => modelable(item) && !taken.has(item.id));
+}
+
+/** 还有几件自己拍的初见没有 3D 模型（付费提示里用） */
+export async function countMissing(): Promise<number> {
+  if (LOCAL_ONLY) return 0;
+  return (await missingItems(false)).length;
+}
+
+/** 刚买完次数：解除自动提交的歇息，马上开始建 */
+export function resumeAutoSubmit() {
+  autoPausedUntil = 0;
+}
+
+/** 给还没模型的藏品提交建模。auto=true 只挑最近 48 小时「存进来」的；每轮最多 limit 件 */
+export async function submitMissing(options: { auto: boolean; limit: number }): Promise<number> {
+  if (LOCAL_ONLY || (options.auto && Date.now() < autoPausedUntil)) return 0;
+  const candidates = (await missingItems(options.auto)).slice(0, options.limit);
   let submitted = 0;
   for (const item of candidates) {
     try {
