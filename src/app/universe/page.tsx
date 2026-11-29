@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Printer } from "lucide-react";
+import { CreditPrompt } from "@/components/universe/CreditPrompt";
 import { PrintSheet } from "@/components/universe/PrintSheet";
 import { useUniverseNodes } from "@/components/universe/useUniverseNodes";
 import type { UniverseNode } from "@/lib/universe/nodes";
@@ -107,6 +108,7 @@ function Universe() {
         </Link>
       ) : null}
       {printing ? <PrintSheet node={printing} onClose={() => setPrinting(null)} /> : null}
+      {picking || printing || focused ? null : <CreditPrompt />}
     </main>
   );
 }
