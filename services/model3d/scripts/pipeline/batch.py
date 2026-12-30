@@ -127,10 +127,13 @@ def rating(record: dict, cache: dict, client: httpx.Client) -> dict:
     cached = cache.get(key)
     api_key = os.getenv("OPENAI_API_KEY")
     if cached is None and api_key:
+        rarity_model = (os.getenv("RARITY_MODEL") or "").strip()
+        if not rarity_model:
+            raise ValueError("已配置 OPENAI_API_KEY 但未配置 RARITY_MODEL，请显式指定稀有度评级模型")
         schema = {"type": "object", "properties": {
             "commonness": {"type": "integer"}, "reason": {"type": "string"}},
             "required": ["commonness", "reason"], "additionalProperties": False}
-        payload = {"model": os.getenv("RARITY_MODEL", "gpt-4o-mini"), "store": False,
+        payload = {"model": rarity_model, "store": False,
                    "input": [{"role": "user", "content": (
                        f"给物品类别“{record['label']}”评估定性的常见度 0..100（越高越常见）。"
                        "只基于一般物品类别，不假定地点、目击人数或真实统计数据。"

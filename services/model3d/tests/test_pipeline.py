@@ -6,7 +6,7 @@ import httpx
 import pytest
 import trimesh
 
-from scripts.pipeline.batch import fingerprint, photo_path, read_encounters, run, subject_config
+from scripts.pipeline.batch import fingerprint, photo_path, rating, read_encounters, run, subject_config
 from scripts.pipeline.glb import _chunks, export_glb, normalize_glb, optimize_glb
 from scripts.pipeline.export_stack import export_stack
 from scripts.pipeline.offline_pack import build_pack
@@ -158,3 +158,11 @@ def test_print_export_has_slicer_files(tmp_path):
     assert Path(report["stl"]).stat().st_size > 100
     with ZipFile(report["threeMf"]) as archive:
         assert any(name.endswith(".model") for name in archive.namelist())
+
+
+def test_rating_requires_explicit_model_when_openai_key_set(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.delenv("RARITY_MODEL", raising=False)
+    with httpx.Client() as client:
+        with pytest.raises(ValueError, match="RARITY_MODEL"):
+            rating({"label": "陶瓷杯", "firstSeen": False}, {}, client)

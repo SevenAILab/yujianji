@@ -120,6 +120,7 @@ def test_direct_endpoint_requires_choice_for_multiple_objects(tmp_path, monkeypa
     monkeypatch.setattr(main, "DATA_DIR", tmp_path)
     monkeypatch.setattr(main, "DB", tmp_path / "jobs.sqlite3")
     monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setenv("VISION_MODEL", "qwen3-vl-plus")
     monkeypatch.setenv("TRIPO_API_KEY", "test")
 
     async def fake_recognize(*args):
@@ -156,6 +157,7 @@ def test_tagged_multi_object_crops_and_batch_resume(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DATA_DIR", tmp_path)
     monkeypatch.setattr(main, "DB", tmp_path / "jobs.sqlite3")
     monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setenv("VISION_MODEL", "qwen3-vl-plus")
     monkeypatch.setenv("TRIPO_API_KEY", "test")
     uploads = []
 
@@ -320,3 +322,16 @@ def test_export_defaults_match_glb_512_and_original_pivot(tmp_path, monkeypatch)
                               params={"pivot_to_center_bottom": "true"}).status_code == 422
     finally:
         main.app.dependency_overrides.clear()
+
+
+def test_vision_requires_explicit_model_when_openai_key_set(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(main, "DB", tmp_path / "jobs.sqlite3")
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.delenv("VISION_MODEL", raising=False)
+    with TestClient(main.app) as client:
+        buf = BytesIO()
+        Image.new("RGB", (512, 512), "red").save(buf, "PNG")
+        response = client.post("/v1/analyses", files={"file": ("room.png", buf.getvalue(), "image/png")})
+        assert response.status_code == 503
+        assert "VISION_MODEL" in response.json()["detail"]

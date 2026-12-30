@@ -231,6 +231,9 @@ async def create_analysis(request: Request, raw: bytes, aid: str, use_vision: bo
     vision_status = "not_configured"
     objects = []
     if use_vision and os.getenv("OPENAI_API_KEY"):
+        vision_model = (os.getenv("VISION_MODEL") or "").strip()
+        if not vision_model:
+            raise HTTPException(503, "已配置 OPENAI_API_KEY 但未配置 VISION_MODEL，请显式指定视觉模型")
         try:
             # A bounded copy prevents unnecessarily costly vision input for huge photos.
             preview = image.copy().convert("RGB")
@@ -238,7 +241,7 @@ async def create_analysis(request: Request, raw: bytes, aid: str, use_vision: bo
             vision_buf = BytesIO()
             preview.save(vision_buf, "JPEG", quality=85)
             objects = await recognize(request.app.state.http, os.environ["OPENAI_API_KEY"],
-                                      os.getenv("VISION_MODEL") or "gpt-4o-mini", vision_buf.getvalue())
+                                      vision_model, vision_buf.getvalue())
             vision_status = "ok" if objects else "no_subjects"
         except ProviderError:
             vision_status = "unavailable"
