@@ -1,0 +1,51 @@
+.card {
+  position: absolute;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  left: 16px;
+  z-index: 3;
+  margin: 0 auto;
+  max-width: 360px;
+  padding: 14px 16px 12px;
+  background: #f8f1dd;
+  color: #1b1715;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  box-shadow: 0 10px 30px rgba(27, 23, 21, 0.18);
+}
+
+.title {
+  margin: 0 0 6px;
+  color: #454471;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.body {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.buy {
+  width: 100%;
+  padding: 11px 12px;
+  border: 0;
+  background: #454471;
+  color: #f8f1dd;
+  font-size: 14px;
+  font-weight: 600;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  cursor: pointer;
+}
+
+.buy:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.note {
+  margin: 8px 0 0;
+  color: #6b6358;
+  font-size: 11px;
+  line-height: 1.5;
+}

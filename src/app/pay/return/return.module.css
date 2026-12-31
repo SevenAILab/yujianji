@@ -1,0 +1,40 @@
+.shell {
+  display: flex;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: #eee8da;
+  color: #1b1715;
+}
+
+.card {
+  width: 100%;
+  max-width: 380px;
+  padding: 24px 20px;
+  background: #f8f1dd;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+
+.card h1 {
+  margin: 0 0 10px;
+  color: #454471;
+  font-size: 20px;
+}
+
+.card p {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.primary {
+  display: block;
+  padding: 12px;
+  background: #454471;
+  color: #f8f1dd;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}

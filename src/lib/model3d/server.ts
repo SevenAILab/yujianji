@@ -98,15 +98,23 @@ async function saveJob(job: Model3dJob) {
   await writeAtomic(jobPath(job.taskId), JSON.stringify({ ...job, updatedAt: new Date().toISOString() }));
 }
 
+const jobKey = (deviceId: string, itemId: string) => createHash("sha256").update(`${deviceId}\n${itemId}`).digest("hex").slice(0, 40);
+
+/** 这台设备这件藏品已经有没失败的任务了吗（有就不重复建、也不重复收费） */
+export async function activeJob(deviceId: string, itemId: string): Promise<Model3dJob | null> {
+  try {
+    const existing = await readJob((await readFile(keyPath(jobKey(deviceId, itemId)), "utf8")).trim());
+    return existing && existing.state !== "failed" ? existing : null;
+  } catch {
+    return null; // 没提交过
+  }
+}
+
 /** 提交一张照片建模。同一设备同一藏品只会有一个任务 */
 export async function submitPhoto(input: { deviceId: string; itemId: string; bytes: Uint8Array; mime: string }): Promise<Model3dJob> {
-  const key = createHash("sha256").update(`${input.deviceId}\n${input.itemId}`).digest("hex").slice(0, 40);
-  try {
-    const existing = await readJob((await readFile(keyPath(key), "utf8")).trim());
-    if (existing && existing.state !== "failed") return existing;
-  } catch {
-    // 没提交过
-  }
+  const key = jobKey(input.deviceId, input.itemId);
+  const existing = await activeJob(input.deviceId, input.itemId);
+  if (existing) return existing;
   const token = await uploadPhoto(input.bytes, input.mime);
   const data = await tripo("/generation/image-to-model", {
     method: "POST",
